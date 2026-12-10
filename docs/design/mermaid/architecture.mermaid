@@ -1,0 +1,20 @@
+---
+title: "AskBuddy - System architecture"
+---
+flowchart LR
+    BROWSER["<b>Browser</b><br/>React app"]:::browser
+    APP["<b>Backend</b><br/>FastAPI<br/><br/><b>Secrets: API key in .env</b><br/>(never in code or Git)"]:::backend
+    DB[("<b>Database</b><br/>PostgreSQL<br/>(Sprint 2)")]:::db
+    AI["<b>External service</b><br/>OpenRouter (AI models)"]:::external
+
+    BROWSER -->|"HTTPS · JSON"| APP
+    APP -->|"HTTPS · API key"| AI
+    APP -.->|"SQL"| DB
+
+    %% Rule: the browser never calls the AI service directly. Only the backend does.
+    %% Dashed border = not needed in Sprint 1 (saved history comes in Sprint 2).
+
+    classDef browser fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px,color:#222
+    classDef backend fill:#d5e8d4,stroke:#82b366,stroke-width:2px,color:#222
+    classDef db fill:#fff2cc,stroke:#d6b656,stroke-width:2px,stroke-dasharray:6 4,color:#222
+    classDef external fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#222

@@ -1,0 +1,18 @@
+---
+title: "AskBuddy - Sequence diagram 1, main flow (US-01, US-02, US-03, US-04)"
+---
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant R as React
+    participant F as FastAPI
+    participant A as AI service (OpenRouter)
+
+    U->>R: Type a message, click Send
+    R->>R: Check: not empty, max 2000 characters
+    R-->>U: Show "thinking...", disable Send
+    R->>F: POST /api/chat {"message": "..."}
+    F->>A: Send the message (API key from .env)
+    A-->>F: Reply text
+    F-->>R: 200 {"reply": "..."}
+    R-->>U: Show the reply, scroll to the newest message

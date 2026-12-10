@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Secrets: never commit these
+.env

@@ -1,0 +1,20 @@
+---
+title: "AskBuddy - ERD (DRAFT, confirm on Day 6)"
+---
+erDiagram
+    conversations ||--|{ messages : "has many"
+
+    conversations {
+        SERIAL id PK
+        VARCHAR(100) title "first message, cut to 100 characters (US-07)"
+        VARCHAR(36) client_id "browser ID, no login in this release"
+        TIMESTAMP created_at
+    }
+
+    messages {
+        SERIAL id PK
+        INTEGER conversation_id FK "points to conversations.id"
+        VARCHAR(10) role "user or assistant"
+        TEXT content
+        TIMESTAMP created_at
+    }

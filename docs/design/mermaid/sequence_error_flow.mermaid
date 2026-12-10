@@ -1,0 +1,21 @@
+---
+title: "AskBuddy - Sequence diagram 2, error flow: AI too slow (ERR-03, US-03)"
+---
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant R as React
+    participant F as FastAPI
+    participant A as AI service (OpenRouter)
+
+    U->>R: Click Send
+    R-->>U: Show "thinking...", disable Send
+    R->>F: POST /api/chat {"message": "..."}
+    F->>A: Send the message (API key from .env)
+    Note over F,A: No answer within 30 seconds
+    F->>F: Log the problem
+    F-->>R: 503 {"detail": "AI service timed out"}
+    R-->>U: Show "The chatbot is taking too long. Please try again." and a Try again button
+    U->>R: Click Try again
+    R->>F: POST /api/chat (same message again)
+    Note over R,A: From here the flow continues as in the main flow
