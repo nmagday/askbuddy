@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ChatWindow from "./components/ChatWindow";
 import MessageInput from "./components/MessageInput";
 import { sendMessage } from "./api";
 import "./App.css";
@@ -23,18 +24,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">AskBuddy</header>
-      <main className="chat-window">
-        {messages.length === 0 ? (
-          <p className="welcome">Ask me anything to get started.</p>
-        ) : (
-          // US-04 will replace this simple list with ChatWindow and MessageBubble.
-          messages.map((message, index) => (
-            <p key={index} className="message">
-              {message.text}
-            </p>
-          ))
-        )}
-      </main>
+      <ChatWindow messages={messages} />
       <MessageInput onSend={handleSend} maxLength={MAX_MESSAGE_LENGTH} />
     </div>
   );

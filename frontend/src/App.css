@@ -35,13 +35,24 @@
 }
 
 .message {
+  width: fit-content;
   max-width: 70%;
-  margin: 8px 0 8px auto;
   padding: 10px 16px;
-  background: #bdbdbd;
   border: 1px solid #757575;
   border-radius: 10px;
   overflow-wrap: anywhere;
+}
+
+/* Your messages: right side, darker grey */
+.message.user {
+  margin: 8px 0 8px auto;
+  background: #bdbdbd;
+}
+
+/* The chatbot's messages: left side, lighter grey */
+.message.assistant {
+  margin: 8px auto 8px 0;
+  background: #eeeeee;
 }
 
 .input-area {
