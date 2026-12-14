@@ -13,8 +13,8 @@ export default function App() {
   async function handleSend(text) {
     setMessages((current) => [...current, { role: "user", text }]);
     try {
-      await sendMessage(text);
-      // US-02 will show the reply here.
+      const reply = await sendMessage(text);
+      setMessages((current) => [...current, { role: "assistant", text: reply }]);
     } catch (error) {
       // US-03 will show an error message to the user.
       console.error(error);
