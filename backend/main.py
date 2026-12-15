@@ -5,11 +5,16 @@ Built story by story:
   US-02  real AI reply via ai_client.py
   US-03  timeout and error responses (ERR-03 to ERR-06)
 """
+import logging
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from ai_client import get_reply
+from ai_client import AIServiceError, AITimeoutError, get_reply
 from schemas import ChatRequest, ChatResponse, check_message
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("askbuddy")
 
 app = FastAPI(title="AskBuddy API")
 
@@ -28,6 +33,16 @@ def chat(request: ChatRequest):
     if problem:
         raise HTTPException(status_code=422, detail=problem)  # ERR-01, ERR-02
 
-    # US-02: ask the AI service. US-03 will turn AI failures into clean
-    # error responses (ERR-03 to ERR-06).
-    return ChatResponse(reply=get_reply(request.message))
+    try:
+        reply = get_reply(request.message)
+    except AITimeoutError as error:  # ERR-03
+        logger.warning("AI service timed out: %s", error)
+        raise HTTPException(status_code=503, detail="AI service timed out")
+    except AIServiceError as error:  # ERR-04
+        logger.warning("AI service error: %s", error)
+        raise HTTPException(status_code=502, detail="AI service error")
+    except Exception:  # ERR-06: anything unexpected, for example a missing API key
+        logger.exception("Unexpected error in /api/chat")
+        raise HTTPException(status_code=500, detail="Unexpected server error")
+
+    return ChatResponse(reply=reply)
