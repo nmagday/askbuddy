@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
 
 // Collects a valid message from the user (Modules sheet: MessageInput).
-export default function MessageInput({ onSend, maxLength }) {
+// While `disabled` is true (waiting for the AI), nothing can be sent.
+export default function MessageInput({ onSend, maxLength, disabled }) {
   const [text, setText] = useState("");
   const [hint, setHint] = useState("");
   const inputRef = useRef(null);
 
   function handleSubmit(event) {
     event.preventDefault();
+    if (disabled) return;
 
     if (!text.trim()) {
       setHint("Please type a message first."); // ERR-01
@@ -36,7 +38,9 @@ export default function MessageInput({ onSend, maxLength }) {
           placeholder="Type your message…"
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit">Send</button>
+        <button type="submit" disabled={disabled}>
+          Send
+        </button>
       </div>
       {hint && <p className="hint">! {hint}</p>}
     </form>

@@ -4,9 +4,17 @@ The only module that talks to the AI service. OpenRouter uses the same
 format as the OpenAI Python package, so we use that package with
 OpenRouter's address and our OpenRouter key.
 """
-from openai import OpenAI
+import openai
 
 import config
+
+
+class AITimeoutError(Exception):
+    """The AI service did not answer in time (ERR-03)."""
+
+
+class AIServiceError(Exception):
+    """The AI service returned an error or could not be reached (ERR-04)."""
 
 
 def get_reply(message: str) -> str:
@@ -19,13 +27,22 @@ def get_reply(message: str) -> str:
     if not config.OPENROUTER_MODEL:
         raise RuntimeError("OPENROUTER_MODEL is missing. Add it to backend/.env")
 
-    client = OpenAI(
+    client = openai.OpenAI(
         base_url=config.OPENROUTER_BASE_URL,
         api_key=config.OPENROUTER_API_KEY,
         timeout=config.AI_TIMEOUT_SECONDS,
+        # By default the package silently retries up to 2 times, which would
+        # turn our 30 second limit into about 90 seconds. We want one try.
+        max_retries=0,
     )
-    response = client.chat.completions.create(
-        model=config.OPENROUTER_MODEL,
-        messages=[{"role": "user", "content": message}],
-    )
+    try:
+        response = client.chat.completions.create(
+            model=config.OPENROUTER_MODEL,
+            messages=[{"role": "user", "content": message}],
+        )
+    except openai.APITimeoutError as error:  # must come before APIError
+        raise AITimeoutError(str(error)) from error
+    except openai.APIError as error:
+        raise AIServiceError(f"{type(error).__name__}: {error}") from error
+
     return response.choices[0].message.content or ""
