@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import ChatWindow from "./components/ChatWindow";
 import ErrorBanner from "./components/ErrorBanner";
 import MessageInput from "./components/MessageInput";
+import NewChatButton from "./components/NewChatButton";
 import ThinkingIndicator from "./components/ThinkingIndicator";
 import { getConversation, listConversations, sendMessage } from "./api";
 import "./App.css";
@@ -82,6 +83,13 @@ export default function App() {
     askAI(text);
   }
 
+  // US-08: start an empty chat. The old conversation stays saved in the database.
+  function handleNewChat() {
+    setMessages([]);
+    setConversationId(null); // the next message creates a new conversation
+    setError(null);
+  }
+
   function handleRetry() {
     if (error.text === null) {
       setError(null);
@@ -92,18 +100,25 @@ export default function App() {
     }
   }
 
+  // New chat is disabled while waiting, so a late reply cannot land in the wrong chat.
+  const busy = isLoading || isRestoring;
+
   return (
     <div className="app">
       <header className="app-header">AskBuddy</header>
-      <ChatWindow messages={messages}>
-        {isLoading && <ThinkingIndicator />}
-        {error && <ErrorBanner message={error.message} onRetry={handleRetry} />}
-      </ChatWindow>
-      <MessageInput
-        onSend={handleSend}
-        maxLength={MAX_MESSAGE_LENGTH}
-        disabled={isLoading || isRestoring}
-      />
+      <div className="layout">
+        <aside className="sidebar">
+          <NewChatButton onNewChat={handleNewChat} disabled={busy} />
+          {/* US-07 will show the list of past conversations here. */}
+        </aside>
+        <div className="chat-column">
+          <ChatWindow messages={messages}>
+            {isLoading && <ThinkingIndicator />}
+            {error && <ErrorBanner message={error.message} onRetry={handleRetry} />}
+          </ChatWindow>
+          <MessageInput onSend={handleSend} maxLength={MAX_MESSAGE_LENGTH} disabled={busy} />
+        </div>
+      </div>
     </div>
   );
 }
