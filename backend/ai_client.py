@@ -17,8 +17,12 @@ class AIServiceError(Exception):
     """The AI service returned an error or could not be reached (ERR-04)."""
 
 
-def get_reply(message: str) -> str:
-    """Send one user message to the AI service and return its reply text."""
+def get_reply(messages: list[dict]) -> str:
+    """Send the conversation so far to the AI service and return its reply text.
+
+    `messages` looks like [{"role": "user", "content": "..."}, ...] and ends
+    with the new user message.
+    """
     # Check the settings ourselves. If the key is missing, the OpenAI package
     # would quietly look for a different key (OPENAI_API_KEY) and fail later
     # with a confusing 401 error.
@@ -38,7 +42,7 @@ def get_reply(message: str) -> str:
     try:
         response = client.chat.completions.create(
             model=config.OPENROUTER_MODEL,
-            messages=[{"role": "user", "content": message}],
+            messages=messages,
         )
     except openai.APITimeoutError as error:  # must come before APIError
         raise AITimeoutError(str(error)) from error
