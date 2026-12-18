@@ -27,6 +27,9 @@
 
 .sidebar {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   align-self: start;
   height: 60vh;
   margin-top: 24px;
@@ -54,6 +57,70 @@
   cursor: not-allowed;
 }
 
+/* History list */
+.history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.history button {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #bdbdbd;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.history button.selected {
+  background: #bdbdbd;
+  border: 1.5px solid #757575;
+}
+
+.history button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.history-title {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-date {
+  font-size: 12px;
+  color: #555;
+}
+
+.history-note {
+  margin: 24px 0 0;
+  text-align: center;
+  color: #757575;
+  font-style: italic;
+}
+
+.history-note.error {
+  text-align: left;
+  color: #222;
+  font-style: normal;
+  font-weight: bold;
+}
+
 /* Narrow screens: the sidebar goes above the chat */
 @media (max-width: 800px) {
   .layout {
@@ -62,6 +129,7 @@
 
   .sidebar {
     height: auto;
+    max-height: 40vh;
   }
 }
 
