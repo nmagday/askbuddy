@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import ChatWindow from "./components/ChatWindow";
 import ErrorBanner from "./components/ErrorBanner";
+import HistoryList from "./components/HistoryList";
 import MessageInput from "./components/MessageInput";
 import NewChatButton from "./components/NewChatButton";
 import ThinkingIndicator from "./components/ThinkingIndicator";
@@ -22,41 +23,68 @@ const ERROR_MESSAGES = {
 };
 
 // Helpers that do not use any state live outside the component.
-function toError(err, text) {
-  return { message: ERROR_MESSAGES[err.kind] ?? ERROR_MESSAGES.unexpected, text };
+function errorMessage(err) {
+  return ERROR_MESSAGES[err.kind] ?? ERROR_MESSAGES.unexpected;
 }
 
-async function fetchLatest() {
+function toMessages(conversation) {
+  return conversation.messages.map((m) => ({ role: m.role, text: m.content }));
+}
+
+// When the page opens: the history list and the newest conversation.
+async function fetchStart() {
   const conversations = await listConversations();
-  if (conversations.length === 0) return null; // nothing saved yet
-  return getConversation(conversations[0].id);
+  const latest =
+    conversations.length > 0 ? await getConversation(conversations[0].id) : null;
+  return { conversations, latest };
 }
 
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(null); // null = a new chat
+  const [conversations, setConversations] = useState(null); // history list (null = loading)
+  const [historyError, setHistoryError] = useState(""); // message when the list cannot load
   const [isLoading, setIsLoading] = useState(false); // waiting for the AI
-  const [isRestoring, setIsRestoring] = useState(true); // loading the saved conversation
-  const [error, setError] = useState(null); // { message, text } or null
+  const [isRestoring, setIsRestoring] = useState(true); // loading saved data
+  // { message, text, openId } or null.
+  //   text   = a message that "Try again" sends again
+  //   openId = a conversation that "Try again" opens again
+  //   neither = "Try again" loads the page data again
+  const [error, setError] = useState(null);
 
-  // After a page refresh: show the user's most recent saved conversation.
+  // After a page refresh: load the history list and show the newest conversation.
   // useCallback keeps the same function between renders, so the effect below
   // runs only once (when the page opens).
   const restore = useCallback(() => {
-    fetchLatest()
-      .then((latest) => {
+    fetchStart()
+      .then(({ conversations, latest }) => {
+        setConversations(conversations);
+        setHistoryError("");
         if (latest) {
           setConversationId(latest.id);
-          setMessages(latest.messages.map((m) => ({ role: m.role, text: m.content })));
+          setMessages(toMessages(latest));
         }
       })
-      .catch((err) => setError(toError(err, null))) // text is null: "Try again" loads it again
+      .catch((err) => {
+        setHistoryError(errorMessage(err));
+        setError({ message: errorMessage(err), text: null, openId: null });
+      })
       .finally(() => setIsRestoring(false));
   }, []);
 
   useEffect(() => {
     restore();
   }, [restore]);
+
+  // Reloads the history list (for example after a new conversation was saved).
+  function refreshHistory() {
+    listConversations()
+      .then((list) => {
+        setConversations(list);
+        setHistoryError("");
+      })
+      .catch((err) => setHistoryError(errorMessage(err)));
+  }
 
   // Asks the AI. Used both for a new message and for "Try again".
   async function askAI(text) {
@@ -66,13 +94,15 @@ export default function App() {
       const result = await sendMessage(text, conversationId);
       setConversationId(result.conversationId);
       setMessages((current) => [...current, { role: "assistant", text: result.reply }]);
+      refreshHistory(); // a new conversation must show up in the list
     } catch (err) {
       if (err.kind === "notfound") {
         // ERR-08: start a new chat that holds only the unsent message
         setConversationId(null);
         setMessages([{ role: "user", text }]);
+        refreshHistory();
       }
-      setError(toError(err, text)); // keep the text so "Try again" can resend it
+      setError({ message: errorMessage(err), text, openId: null }); // "Try again" resends text
     } finally {
       setIsLoading(false);
     }
@@ -83,6 +113,29 @@ export default function App() {
     askAI(text);
   }
 
+  // US-07: open a conversation from the history list.
+  function openConversation(id) {
+    setError(null);
+    setIsRestoring(true);
+    getConversation(id)
+      .then((conversation) => {
+        setConversationId(conversation.id);
+        setMessages(toMessages(conversation));
+      })
+      .catch((err) => {
+        if (err.kind === "notfound") {
+          // ERR-08: it is gone, so open a new empty chat and refresh the list
+          setConversationId(null);
+          setMessages([]);
+          refreshHistory();
+          setError({ message: errorMessage(err), text: null, openId: null });
+        } else {
+          setError({ message: errorMessage(err), text: null, openId: id });
+        }
+      })
+      .finally(() => setIsRestoring(false));
+  }
+
   // US-08: start an empty chat. The old conversation stays saved in the database.
   function handleNewChat() {
     setMessages([]);
@@ -91,16 +144,19 @@ export default function App() {
   }
 
   function handleRetry() {
-    if (error.text === null) {
+    if (error.text) {
+      askAI(error.text); // the user's message is already in the chat: do not add it again
+    } else if (error.openId) {
+      openConversation(error.openId);
+    } else {
       setError(null);
       setIsRestoring(true);
       restore();
-    } else {
-      askAI(error.text); // the user's message is already in the chat: do not add it again
     }
   }
 
-  // New chat is disabled while waiting, so a late reply cannot land in the wrong chat.
+  // Buttons and the input are disabled while waiting, so a late reply
+  // cannot land in the wrong chat.
   const busy = isLoading || isRestoring;
 
   return (
@@ -109,7 +165,13 @@ export default function App() {
       <div className="layout">
         <aside className="sidebar">
           <NewChatButton onNewChat={handleNewChat} disabled={busy} />
-          {/* US-07 will show the list of past conversations here. */}
+          <HistoryList
+            conversations={conversations}
+            selectedId={conversationId}
+            onSelect={openConversation}
+            disabled={busy}
+            unavailableMessage={historyError}
+          />
         </aside>
         <div className="chat-column">
           <ChatWindow messages={messages}>
