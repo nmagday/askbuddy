@@ -4,6 +4,7 @@ Built story by story:
   US-01  POST /api/chat (API-01): receives a message and checks it
   US-02  real AI reply via ai_client.py
   US-03  timeout and error responses (ERR-03 to ERR-06)
+  US-05  sends the last saved messages to the AI, so it remembers the chat
   US-06  saves conversations; GET /api/conversations (API-02, API-03); ERR-07, ERR-08
 """
 import logging
@@ -17,7 +18,13 @@ from sqlalchemy.orm import Session
 
 import models  # noqa: F401  (loading it registers the tables on Base)
 from ai_client import AIServiceError, AITimeoutError, get_reply
-from conversations import get_conversation, list_conversations, save_exchange
+from config import HISTORY_LIMIT
+from conversations import (
+    get_conversation,
+    get_recent_messages,
+    list_conversations,
+    save_exchange,
+)
 from database import Base, engine
 from schemas import (
     ChatRequest,
@@ -72,7 +79,10 @@ def chat(request: ChatRequest, x_client_id: str = Header(max_length=36)):
                 if conversation is None:  # ERR-08
                     raise HTTPException(status_code=404, detail="conversation not found")
 
-            reply = get_reply(request.message)
+            # US-05: the AI only remembers what we send it, so send the chat so far
+            # (the last HISTORY_LIMIT saved messages) plus the new message.
+            history = get_recent_messages(db, conversation, HISTORY_LIMIT)
+            reply = get_reply([*history, {"role": "user", "content": request.message}])
 
             # Only after a successful answer: save both messages together.
             conversation = save_exchange(

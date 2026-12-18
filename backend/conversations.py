@@ -36,3 +36,24 @@ def save_exchange(db: Session, client_id: str, conversation, user_text: str, rep
     conversation.messages.append(Message(role="assistant", content=reply_text))
     db.commit()
     return conversation
+
+
+def get_recent_messages(db: Session, conversation, limit: int):
+    """The last `limit` saved messages of a conversation, oldest first.
+
+    Returned in the format the AI service expects: [{"role": ..., "content": ...}].
+    Returns an empty list for a new chat (conversation is None).
+    """
+    if conversation is None:
+        return []
+    query = (
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.id.desc())  # newest first, so that limit keeps the newest
+        .limit(limit)
+    )
+    messages = [{"role": m.role, "content": m.content} for m in reversed(list(db.scalars(query)))]
+    # The AI expects the conversation to start with a user message.
+    if messages and messages[0]["role"] == "assistant":
+        messages = messages[1:]
+    return messages
