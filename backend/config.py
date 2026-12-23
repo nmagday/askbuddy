@@ -23,5 +23,6 @@ AI_TIMEOUT_SECONDS = float(os.environ.get("AI_TIMEOUT_SECONDS", "30"))
 # The database address contains the database password, so it is a secret too.
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
-# Fixed address of the OpenRouter API (not a secret).
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# Address of the OpenRouter API (not a secret). Only the tests change it, so that
+# they talk to a fake AI service instead of the real one.
+OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
